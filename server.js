@@ -24,71 +24,6 @@ const bridge = new BridgeClient(
   process.env.BRIDGE_CLIENT_SECRET
 );
 
-// --- Init tables via raw SQL ---
-
-async function initTables() {
-  const { Client } = require('pg');
-  const pgClient = new Client({
-    host: process.env.PG_HOST || 'supabase-db',
-    port: parseInt(process.env.PG_PORT || '5432'),
-    user: process.env.PG_USER || 'postgres',
-    password: process.env.PG_PASSWORD || process.env.SUPABASE_DB_PASSWORD,
-    database: process.env.PG_DATABASE || 'postgres',
-    ssl: false
-  });
-
-  try {
-    await pgClient.connect();
-    await pgClient.query(`
-      CREATE TABLE IF NOT EXISTS compta_bridge_config (
-        id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-        bridge_user_uuid TEXT,
-        access_token TEXT,
-        token_expires_at TIMESTAMPTZ,
-        item_id TEXT,
-        last_sync TIMESTAMPTZ,
-        created_at TIMESTAMPTZ DEFAULT NOW(),
-        updated_at TIMESTAMPTZ DEFAULT NOW()
-      );
-
-      CREATE TABLE IF NOT EXISTS compta_accounts (
-        id SERIAL PRIMARY KEY,
-        bridge_account_id BIGINT UNIQUE NOT NULL,
-        name TEXT,
-        iban TEXT,
-        balance NUMERIC(12,2),
-        currency TEXT DEFAULT 'EUR',
-        item_id BIGINT,
-        updated_at TIMESTAMPTZ DEFAULT NOW()
-      );
-
-      CREATE TABLE IF NOT EXISTS compta_transactions (
-        id SERIAL PRIMARY KEY,
-        bridge_transaction_id BIGINT UNIQUE NOT NULL,
-        account_id BIGINT,
-        date DATE NOT NULL,
-        description TEXT,
-        clean_description TEXT,
-        amount NUMERIC(12,2) NOT NULL,
-        currency TEXT DEFAULT 'EUR',
-        category TEXT,
-        bridge_category_id INT,
-        is_future BOOLEAN DEFAULT FALSE,
-        created_at TIMESTAMPTZ DEFAULT NOW()
-      );
-
-      CREATE INDEX IF NOT EXISTS idx_compta_tx_date ON compta_transactions(date DESC);
-      CREATE INDEX IF NOT EXISTS idx_compta_tx_category ON compta_transactions(category);
-      CREATE INDEX IF NOT EXISTS idx_compta_tx_account ON compta_transactions(account_id);
-    `);
-    console.log('[INIT] Tables creees/verifiees');
-    await pgClient.end();
-  } catch (err) {
-    console.error('[INIT] Erreur creation tables:', err.message);
-    try { await pgClient.end(); } catch(e) {}
-  }
-}
-
 // --- Helpers ---
 
 async function getConfig() {
@@ -389,8 +324,6 @@ cron.schedule('0 6 * * *', async () => {
 });
 
 // --- Start ---
-initTables().then(() => {
-  app.listen(PORT, () => {
-    console.log(`BNP Compta running on port ${PORT}`);
-  });
+app.listen(PORT, () => {
+  console.log(`BNP Compta running on port ${PORT}`);
 });
