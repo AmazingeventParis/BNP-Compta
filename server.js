@@ -149,8 +149,23 @@ app.get('/api/setup', async (req, res) => {
 
     // Create Bridge user if needed
     if (!config?.bridge_user_uuid) {
-      const user = await bridge.createUser('bnp-compta-main');
-      await saveConfig({ bridge_user_uuid: user.uuid });
+      try {
+        const user = await bridge.createUser('bnp-compta-main');
+        await saveConfig({ bridge_user_uuid: user.uuid });
+      } catch (err) {
+        // User already exists - list users and find ours
+        if (err.response?.data?.errors?.[0]?.code === 'users.creation.already_exists_with_external_user_id') {
+          const users = await bridge.listUsers();
+          const existing = users.find(u => u.external_user_id === 'bnp-compta-main');
+          if (existing) {
+            await saveConfig({ bridge_user_uuid: existing.uuid });
+          } else {
+            throw err;
+          }
+        } else {
+          throw err;
+        }
+      }
       config = await getConfig();
     }
 

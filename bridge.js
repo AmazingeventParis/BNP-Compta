@@ -34,6 +34,13 @@ class BridgeClient {
     return res.data;
   }
 
+  async listUsers() {
+    const res = await axios.get(`${BASE_URL}/users`, {
+      headers: this._headers()
+    });
+    return res.data.resources || res.data || [];
+  }
+
   async createAuthToken(userUuid) {
     const res = await axios.post(`${BASE_URL}/authorization/token`, {
       user_uuid: userUuid
