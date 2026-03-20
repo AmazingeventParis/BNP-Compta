@@ -14,6 +14,7 @@ class BridgeClient {
       'Bridge-Version': BRIDGE_VERSION,
       'Client-Id': this.clientId,
       'Client-Secret': this.clientSecret,
+      'Accept': 'application/json',
       'Content-Type': 'application/json'
     };
     if (accessToken) {
@@ -22,12 +23,14 @@ class BridgeClient {
     return h;
   }
 
-  async createUser(firstName, lastName, externalRef) {
-    const res = await axios.post(`${BASE_URL}/users`, {
-      first_name: firstName,
-      last_name: lastName,
-      external_reference: externalRef
-    }, { headers: this._headers() });
+  async createUser(externalUserId) {
+    const body = {};
+    if (externalUserId) {
+      body.external_user_id = externalUserId;
+    }
+    const res = await axios.post(`${BASE_URL}/users`, body, {
+      headers: this._headers()
+    });
     return res.data;
   }
 
@@ -38,14 +41,10 @@ class BridgeClient {
     return res.data;
   }
 
-  async createConnectSession(accessToken, options = {}) {
-    const body = {
-      country: options.country || 'fr'
-    };
-    if (options.prefillEmail) {
-      body.prefill_email = options.prefillEmail;
-    }
-    const res = await axios.post(`${BASE_URL}/connect-sessions`, body, {
+  async createConnectSession(accessToken, userEmail) {
+    const res = await axios.post(`${BASE_URL}/connect-sessions`, {
+      user_email: userEmail
+    }, {
       headers: this._headers(accessToken)
     });
     return res.data;

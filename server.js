@@ -149,7 +149,7 @@ app.get('/api/setup', async (req, res) => {
 
     // Create Bridge user if needed
     if (!config?.bridge_user_uuid) {
-      const user = await bridge.createUser('BNP', 'Compta', 'bnp-compta-main');
+      const user = await bridge.createUser('bnp-compta-main');
       await saveConfig({ bridge_user_uuid: user.uuid });
       config = await getConfig();
     }
@@ -162,9 +162,7 @@ app.get('/api/setup', async (req, res) => {
     });
 
     // Create connect session
-    const session = await bridge.createConnectSession(tokenData.access_token, {
-      country: 'fr'
-    });
+    const session = await bridge.createConnectSession(tokenData.access_token, 'achat@shootnbox.fr');
 
     res.json({ connect_url: session.url });
   } catch (err) {
