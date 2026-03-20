@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BNP Compta</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f0f2f5; color: #1a1a2e; }
+
+    .header {
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      color: white; padding: 20px 30px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .header h1 { font-size: 24px; }
+    .header .sync-info { display: flex; align-items: center; gap: 12px; font-size: 13px; opacity: 0.8; }
+    .header .sync-btn {
+      background: #4CAF50; color: white; border: none; padding: 8px 16px;
+      border-radius: 6px; cursor: pointer; font-size: 13px;
+    }
+    .header .sync-btn:hover { background: #43A047; }
+    .header .sync-btn:disabled { background: #666; cursor: wait; }
+
+    .status-bar {
+      padding: 12px 30px; text-align: center; font-size: 14px;
+    }
+    .status-bar.connected { background: #E8F5E9; color: #2E7D32; }
+    .status-bar.disconnected { background: #FFF3E0; color: #E65100; }
+    .status-bar a { color: inherit; font-weight: bold; }
+
+    .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+
+    .filters {
+      display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap;
+    }
+    .filters select, .filters input {
+      padding: 10px 14px; border: 1px solid #ddd; border-radius: 8px;
+      font-size: 14px; background: white;
+    }
+    .filters input[type="month"] { min-width: 180px; }
+
+    .cards {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px; margin-bottom: 24px;
+    }
+    .card {
+      background: white; border-radius: 12px; padding: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    }
+    .card .label { font-size: 13px; color: #666; margin-bottom: 4px; }
+    .card .value { font-size: 28px; font-weight: 700; }
+    .card .value.green { color: #2E7D32; }
+    .card .value.red { color: #C62828; }
+    .card .value.blue { color: #1565C0; }
+
+    .section { background: white; border-radius: 12px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+    .section h2 { font-size: 18px; margin-bottom: 16px; }
+
+    .cat-bars { display: flex; flex-direction: column; gap: 8px; }
+    .cat-row { display: flex; align-items: center; gap: 10px; }
+    .cat-name { width: 120px; font-size: 13px; text-align: right; }
+    .cat-bar-bg { flex: 1; height: 24px; background: #f0f2f5; border-radius: 4px; overflow: hidden; position: relative; }
+    .cat-bar { height: 100%; border-radius: 4px; transition: width 0.5s; min-width: 2px; }
+    .cat-amount { width: 100px; font-size: 13px; text-align: right; font-weight: 600; }
+
+    table { width: 100%; border-collapse: collapse; }
+    thead th {
+      text-align: left; padding: 10px 12px; font-size: 12px;
+      text-transform: uppercase; color: #666; border-bottom: 2px solid #eee;
+    }
+    tbody tr { border-bottom: 1px solid #f0f0f0; }
+    tbody tr:hover { background: #f8f9fa; }
+    td { padding: 12px; font-size: 14px; }
+    .badge {
+      display: inline-block; padding: 3px 10px; border-radius: 12px;
+      font-size: 11px; font-weight: 600; color: white;
+    }
+    .amount { font-weight: 700; font-variant-numeric: tabular-nums; }
+    .amount.positive { color: #2E7D32; }
+    .amount.negative { color: #C62828; }
+
+    .empty { text-align: center; padding: 40px; color: #999; }
+    .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid #fff; border-top-color: transparent; border-radius: 50%; animation: spin 0.6s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .setup-box {
+      text-align: center; padding: 60px 20px;
+    }
+    .setup-box h2 { margin-bottom: 12px; }
+    .setup-box p { color: #666; margin-bottom: 24px; }
+    .setup-box .btn {
+      background: #1a1a2e; color: white; border: none; padding: 14px 32px;
+      border-radius: 8px; font-size: 16px; cursor: pointer;
+    }
+    .setup-box .btn:hover { background: #16213e; }
+
+    @media (max-width: 600px) {
+      .header { flex-direction: column; gap: 10px; }
+      .filters { flex-direction: column; }
+      .cat-name { width: 80px; }
+      td:nth-child(3) { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>BNP Compta</h1>
+    <div class="sync-info">
+      <span id="lastSync"></span>
+      <button class="sync-btn" id="syncBtn" onclick="doSync()">Synchroniser</button>
+    </div>
+  </div>
+  <div id="statusBar" class="status-bar" style="display:none;"></div>
+
+  <div class="container">
+    <div id="setupBox" class="setup-box" style="display:none;">
+      <h2>Connecter votre compte BNP</h2>
+      <p>Cliquez ci-dessous pour lier votre compte bancaire via Bridge (connexion securisee)</p>
+      <button class="btn" onclick="doSetup()">Connecter ma banque</button>
+    </div>
+
+    <div id="mainContent" style="display:none;">
+      <div class="filters">
+        <input type="month" id="monthFilter" onchange="loadData()">
+        <select id="categoryFilter" onchange="loadData()">
+          <option value="Toutes">Toutes les categories</option>
+        </select>
+        <input type="text" id="searchFilter" placeholder="Rechercher..." oninput="debounceSearch()">
+      </div>
+
+      <div class="cards">
+        <div class="card">
+          <div class="label">Entrees</div>
+          <div class="value green" id="totalIn">0,00 EUR</div>
+        </div>
+        <div class="card">
+          <div class="label">Sorties</div>
+          <div class="value red" id="totalOut">0,00 EUR</div>
+        </div>
+        <div class="card">
+          <div class="label">Solde Net</div>
+          <div class="value blue" id="netBalance">0,00 EUR</div>
+        </div>
+        <div class="card">
+          <div class="label">Transactions</div>
+          <div class="value" id="txCount">0</div>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>Repartition par categorie</h2>
+        <div class="cat-bars" id="catBars"></div>
+      </div>
+
+      <div class="section">
+        <h2>Transactions</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Description</th>
+              <th>Categorie</th>
+              <th style="text-align:right">Montant</th>
+            </tr>
+          </thead>
+          <tbody id="txBody"></tbody>
+        </table>
+        <div class="empty" id="emptyMsg" style="display:none;">Aucune transaction</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API = '';
+    let searchTimeout;
+
+    // Init
+    async function init() {
+      const now = new Date();
+      document.getElementById('monthFilter').value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+
+      await loadCategories();
+      await checkStatus();
+    }
+
+    async function checkStatus() {
+      try {
+        const res = await fetch(`${API}/api/status`);
+        const status = await res.json();
+
+        const bar = document.getElementById('statusBar');
+        if (status.connected) {
+          bar.className = 'status-bar connected';
+          bar.innerHTML = 'Compte bancaire connecte';
+          bar.style.display = 'block';
+          document.getElementById('setupBox').style.display = 'none';
+          document.getElementById('mainContent').style.display = 'block';
+          if (status.last_sync) {
+            document.getElementById('lastSync').textContent = 'Derniere sync: ' + new Date(status.last_sync).toLocaleString('fr-FR');
+          }
+          await loadData();
+        } else {
+          bar.className = 'status-bar disconnected';
+          bar.innerHTML = 'Compte bancaire non connecte';
+          bar.style.display = 'block';
+          document.getElementById('setupBox').style.display = 'block';
+          document.getElementById('mainContent').style.display = 'none';
+        }
+      } catch (e) {
+        console.error('Status check failed', e);
+      }
+    }
+
+    async function loadCategories() {
+      try {
+        const res = await fetch(`${API}/api/categories`);
+        const cats = await res.json();
+        const sel = document.getElementById('categoryFilter');
+        cats.forEach(c => {
+          const opt = document.createElement('option');
+          opt.value = c.name;
+          opt.textContent = c.name;
+          sel.appendChild(opt);
+        });
+      } catch (e) {}
+    }
+
+    async function loadData() {
+      const month = document.getElementById('monthFilter').value;
+      const category = document.getElementById('categoryFilter').value;
+      const search = document.getElementById('searchFilter').value;
+
+      const params = new URLSearchParams();
+      if (month) params.set('month', month);
+      if (category) params.set('category', category);
+      if (search) params.set('search', search);
+
+      try {
+        const [summaryRes, txRes] = await Promise.all([
+          fetch(`${API}/api/summary?month=${month}`),
+          fetch(`${API}/api/transactions?${params.toString()}`)
+        ]);
+
+        const summary = await summaryRes.json();
+        const transactions = await txRes.json();
+
+        renderSummary(summary);
+        renderCategories(summary.categories);
+        renderTransactions(transactions);
+      } catch (e) {
+        console.error('Load data failed', e);
+      }
+    }
+
+    function fmt(n) {
+      return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(n);
+    }
+
+    function renderSummary(s) {
+      document.getElementById('totalIn').textContent = fmt(s.total_in);
+      document.getElementById('totalOut').textContent = fmt(s.total_out);
+      document.getElementById('netBalance').textContent = fmt(s.net);
+      document.getElementById('txCount').textContent = s.count;
+
+      const netEl = document.getElementById('netBalance');
+      netEl.className = 'value ' + (s.net >= 0 ? 'green' : 'red');
+    }
+
+    function renderCategories(categories) {
+      const container = document.getElementById('catBars');
+      container.innerHTML = '';
+
+      if (!categories.length) return;
+
+      const maxAbs = Math.max(...categories.map(c => Math.abs(c.total)));
+
+      categories.forEach(cat => {
+        const pct = maxAbs > 0 ? (Math.abs(cat.total) / maxAbs * 100) : 0;
+        container.innerHTML += `
+          <div class="cat-row">
+            <div class="cat-name">${cat.name}</div>
+            <div class="cat-bar-bg">
+              <div class="cat-bar" style="width:${pct}%; background:${cat.color}"></div>
+            </div>
+            <div class="cat-amount" style="color:${cat.total >= 0 ? '#2E7D32' : '#C62828'}">${fmt(cat.total)}</div>
+          </div>
+        `;
+      });
+    }
+
+    function renderTransactions(txs) {
+      const body = document.getElementById('txBody');
+      const empty = document.getElementById('emptyMsg');
+
+      if (!txs.length) {
+        body.innerHTML = '';
+        empty.style.display = 'block';
+        return;
+      }
+      empty.style.display = 'none';
+
+      body.innerHTML = txs.map(tx => {
+        const date = new Date(tx.date).toLocaleDateString('fr-FR');
+        const desc = tx.clean_description || tx.description || '-';
+        const catColor = getCatColor(tx.category);
+        const amtClass = tx.amount >= 0 ? 'positive' : 'negative';
+        return `<tr>
+          <td>${date}</td>
+          <td>${desc}</td>
+          <td><span class="badge" style="background:${catColor}">${tx.category}</span></td>
+          <td class="amount ${amtClass}" style="text-align:right">${fmt(tx.amount)}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    const CAT_COLORS = {};
+    function getCatColor(name) {
+      if (CAT_COLORS[name]) return CAT_COLORS[name];
+      const cats = document.getElementById('categoryFilter').options;
+      return '#9E9E9E';
+    }
+
+    // Pre-load colors from API
+    fetch(`${API}/api/categories`).then(r => r.json()).then(cats => {
+      cats.forEach(c => CAT_COLORS[c.name] = c.color);
+    }).catch(() => {});
+
+    function debounceSearch() {
+      clearTimeout(searchTimeout);
+      searchTimeout = setTimeout(loadData, 300);
+    }
+
+    async function doSetup() {
+      try {
+        const res = await fetch(`${API}/api/setup`);
+        const data = await res.json();
+        if (data.connect_url) {
+          window.open(data.connect_url, '_blank');
+          // Poll status every 5s
+          const poll = setInterval(async () => {
+            const sRes = await fetch(`${API}/api/status`);
+            const status = await sRes.json();
+            if (status.connected) {
+              clearInterval(poll);
+              await checkStatus();
+            }
+          }, 5000);
+        } else {
+          alert('Erreur: ' + JSON.stringify(data));
+        }
+      } catch (e) {
+        alert('Erreur de connexion');
+      }
+    }
+
+    async function doSync() {
+      const btn = document.getElementById('syncBtn');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span> Sync...';
+      try {
+        const res = await fetch(`${API}/api/sync`, { method: 'POST' });
+        const data = await res.json();
+        document.getElementById('lastSync').textContent = 'Derniere sync: ' + new Date().toLocaleString('fr-FR');
+        await loadData();
+      } catch (e) {
+        alert('Erreur de sync');
+      }
+      btn.disabled = false;
+      btn.textContent = 'Synchroniser';
+    }
+
+    init();
+  </script>
+</body>
+</html>
